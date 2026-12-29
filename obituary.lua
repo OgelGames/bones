@@ -9,8 +9,9 @@ local formspec = "formspec_version[2]"..
 	"label[0.25,1;"..S("Name")..":  %s]"..
 	"label[0.25,1.5;"..S("Time")..":  %s]"..
 	"label[0.25,2;"..S("Location")..":  X: %d  Y: %d  Z: %d]"..
-	"label[0.25,2.5;"..S("Inventory at death")..":]"..
-	"textarea[0.2,3;5.1,4.7;;%s;]"
+	"label[0.25,2.5;"..S("Cause of death")..":  %s]"..
+	"label[0.25,3;"..S("Inventory at death")..":]"..
+	"textarea[0.2,3.5;5.1,4.2;;%s;]"
 
 local function show_obituary_formspec(stack, player)
 	local meta = stack:get_meta()
@@ -18,7 +19,11 @@ local function show_obituary_formspec(stack, player)
 	local time = os.date("%Y/%m/%d  %H:%M:%S", tonumber(meta:get_string("time")) or 0)
 	local pos = core.string_to_pos(meta:get_string("pos")) or vector.zero()
 	local items = meta:get_string("items")
-	local fs = formspec:format(name, time, pos.x, pos.y, pos.z, items)
+	local cause = meta:get_string("cause")
+	if cause == "" then
+		cause = S("Unknown")
+	end
+	local fs = formspec:format(name, time, pos.x, pos.y, pos.z, core.formspec_escape(cause), items)
 	core.show_formspec(player:get_player_name(), "obituary", fs)
 end
 
@@ -44,7 +49,32 @@ if not bones.obituary then
 	return
 end
 
-function bones.create_obituary(pos_str, name, items)
+local function death_cause(reason)
+	if not reason then
+		return S("Unknown")
+	end
+	if reason.type == "fall" then
+		return S("Fall damage")
+	elseif reason.type == "drown" then
+		return S("Drowning")
+	elseif reason.type == "punch" then
+		local puncher = reason.object
+		if puncher and puncher:is_player() then
+			return S("Attacked by @1", puncher:get_player_name())
+		end
+		return S("Attack")
+	elseif reason.type == "node_damage" then
+		local def = reason.node and core.registered_nodes[reason.node]
+		local name = def and def.description or reason.node
+		if name and name ~= "" then
+			return S("Damage from @1", name)
+		end
+		return S("Node damage")
+	end
+	return S("Unknown")
+end
+
+function bones.create_obituary(pos_str, name, items, reason)
 	local obituary = ItemStack("bones:obituary")
 	local item_list = {}
 	local count, desc
@@ -62,6 +92,7 @@ function bones.create_obituary(pos_str, name, items)
 	meta:set_string("pos", pos_str)
 	meta:set_string("name", name)
 	meta:set_string("items", table.concat(item_list, "\n"))
+	meta:set_string("cause", death_cause(reason))
 	meta:set_string("time", os.time())
 	meta:set_string("description", S("Obituary of @1", name))
 	return obituary

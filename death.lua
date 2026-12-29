@@ -96,7 +96,7 @@ local function drop_item(pos, stack)
 	return false
 end
 
-local function log_death(pos, name, action, items, player)
+local function log_death(pos, name, action, items, player, reason)
 	local pos_str = core.pos_to_string(pos)
 	if action == "keep" or action == "none" then
 		core.log("action", name.." dies at "..pos_str..".")
@@ -120,12 +120,12 @@ local function log_death(pos, name, action, items, player)
 		return
 	end
 	if bones.obituary and items and player:get_meta():get("bones_obituary") ~= "0" then
-		local obituary = bones.create_obituary(pos_str, name, items)
+		local obituary = bones.create_obituary(pos_str, name, items, reason)
 		player:get_inventory():add_item("main", obituary)
 	end
 end
 
-core.register_on_dieplayer(function(player)
+core.register_on_dieplayer(function(player, reason)
 	-- Move pos up to get the node the player is standing in.
 	local pos = vector.round(vector.add(player:get_pos(), vector.new(0, 0.25, 0)))
 	local name = player:get_player_name()
@@ -151,7 +151,7 @@ core.register_on_dieplayer(function(player)
 		if entity then
 			local items = bones.take_all_items(player)
 			entity:get_luaentity():create(param2, name, items)
-			log_death(pos, name, "entity", items, player)
+			log_death(pos, name, "entity", items, player, reason)
 			if bones.waypoints then
 				bones.add_waypoint(pos, player)
 			end
@@ -169,7 +169,7 @@ core.register_on_dieplayer(function(player)
 					end
 				end
 			end
-			log_death(pos, name, "drop", items, player)
+			log_death(pos, name, "drop", items, player, reason)
 			return
 		end
 	end
@@ -193,7 +193,7 @@ core.register_on_dieplayer(function(player)
 	else
 		meta:set_string("infotext", S("@1's bones", name))
 	end
-	log_death(bones_pos, name, "bones", items, player)
+	log_death(bones_pos, name, "bones", items, player, reason)
 	if bones.waypoints then
 		bones.add_waypoint(bones_pos, player)
 	end
